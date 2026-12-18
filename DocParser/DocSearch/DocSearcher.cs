@@ -3,6 +3,7 @@ using DocParser.Enums;
 using DocParser.EventArguments;
 using DocParser.Interfaces;
 using DocParser.Strings;
+using DocParser.Utilities;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using System.Diagnostics;
@@ -301,8 +302,8 @@ namespace DocParser.DocSearch
         private IEnumerable<ISearchResult> SearchFile(string searchString, IRawFile rawFile)
         {
             var results = new List<ISearchResult>();
-            var paragraphsIndex = new Dictionary<int, string>();
-            var paragraphs = new Dictionary<int, string>();
+            //var paragraphsIndex = new Dictionary<int, string>();
+            var paragraphs = new Dictionary<int, Tuple<string, int?>>();
             var paragraphNo = 0;
             var ignoreCase = !SearcherOption.HasFlag(DocSearchOptions.CaseSensitive);
             var matchExact = SearcherOption.HasFlag(DocSearchOptions.MatchExact);
@@ -329,8 +330,24 @@ namespace DocParser.DocSearch
 
                                     // If paragraph contains search string then add along with paragraph number
                                     if (para.Contains(searchString, StringComparison.InvariantCultureIgnoreCase))
-                                        paragraphs.Add(paragraphNo, para);
+                                        paragraphs.Add(paragraphNo, new Tuple<string, int?>(para, null));
                                 }
+                            }
+                        }
+                    }
+                }
+                else if (rawFile.FileType == RawFileType.Pdf)
+                {
+                    using (var memStream = new MemoryStream(rawFile.Content))
+                    {
+                        var pdfParagraphs = PDFUtils.GetParagraphs(memStream);
+
+                        foreach (var para in pdfParagraphs)
+                        {
+                            if (para.Text.Contains(searchString, StringComparison.InvariantCultureIgnoreCase))
+                            {
+                                paragraphs.Add(para.ParagraphNo ?? -1, new Tuple<string, int?>(para.Text, 
+                                    para.PageNumber));
                             }
                         }
                     }
@@ -362,7 +379,7 @@ namespace DocParser.DocSearch
 
                                     // Note: ReadLine continues until it hits a newline char, so each is a paragraph in 
                                     // this case.
-                                    paragraphs.Add(paragraphNo, line.Trim());
+                                    paragraphs.Add(paragraphNo, new Tuple<string, int?>(line.Trim(), null));
                                 }
                             }
                         }
@@ -371,12 +388,15 @@ namespace DocParser.DocSearch
 
                 foreach (var paragraph in paragraphs)
                 {
+                    var paragraphText = paragraph.Value.Item1;
+                    var pageNo = paragraph.Value.Item2;
+
                     // Get all sentences in the paragraph
-                    var sentences = Regex.Split(paragraph.Value, SentenceSplitPattern);
+                    var sentences = Regex.Split(paragraphText, SentenceSplitPattern);
 
                     // Find all matches in paragraph
-                    var matchCollection = matchExact ? GetWholeWordMatches(paragraph.Value, searchString, ignoreCase) :
-                        Regex.Matches(paragraph.Value, Regex.Escape(searchString), RegexOptions.IgnoreCase);
+                    var matchCollection = matchExact ? GetWholeWordMatches(paragraphText, searchString, ignoreCase) :
+                        Regex.Matches(paragraphText, Regex.Escape(searchString), RegexOptions.IgnoreCase);
 
                     var matches = matchCollection.Cast<Match>().Select(m => m.Index);
 
@@ -384,16 +404,16 @@ namespace DocParser.DocSearch
                     foreach (var sentence in sentences)
                     {
                         // The following assumes no repeated sentences in paragraph - might want to improve this in future!
-                        var startIndex = paragraph.Value.IndexOf(sentence);
-                        var endIndex = paragraph.Value.IndexOf(sentence) + sentence.Length;
+                        var startIndex = paragraphText.IndexOf(sentence);
+                        var endIndex = paragraphText.IndexOf(sentence) + sentence.Length;
                         var matchesInSentence = matches?.Where(m => m >= startIndex && m <= endIndex);
 
                         if (matchesInSentence?.Any() ?? false)
                         {
                             foreach (var matchInSentence in matchesInSentence)
                             {
-                                results.Add(new SearchResult(sentence, matchInSentence, paragraph.Value, paragraph.Key, -1,
-                                    rawFile.FileName, rawFile.FileIndex));
+                                results.Add(new SearchResult(sentence, matchInSentence, paragraphText, paragraph.Key, 
+                                    pageNo ?? -1, rawFile.FileName, rawFile.FileIndex));
                             }
                         }
                     }

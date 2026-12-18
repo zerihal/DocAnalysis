@@ -9,15 +9,25 @@ namespace DocParser.Parsers
     {
         // Matches http, https, and www. links
         private const string UrlPattern = @"(https?:\/\/[^\s]+|www\.[^\s]+)";
+        private const string PdfLinkMetadataPrimaryId = @"URI/Type/Action/URI";
+        private const string PdfLinkMetadataSecondaryId = @"Subtype/Link";
+        private const string PdfLinkMetadataEndLink = @")>>/BS<</W";
 
         /// <summary>
         /// Extracts all plaintext URLs (including those without http:) from file text.
         /// </summary>
         /// <param name="text">File text.</param>
+        /// <param name="isPdfMetadata">Indicates if the text is from PDF metadata.</param>
         /// <returns>List of URLs found.</returns>
-        public static List<string> ExtractUrlsFromText(string text)
+        public static List<string> ExtractUrlsFromText(string text, bool isPdfMetadata = false)
         {
             List<string> urls = new List<string>();
+
+            if (isPdfMetadata && !(text.Contains(PdfLinkMetadataPrimaryId) || 
+                text.Contains(PdfLinkMetadataSecondaryId)))
+            {
+                return urls; // Internal metadata link - ignore and return.
+            }
 
             MatchCollection matches = Regex.Matches(text, UrlPattern, RegexOptions.IgnoreCase);
 
@@ -25,7 +35,16 @@ namespace DocParser.Parsers
             {
                 // As we are extracting from plaintext, we may have some trailing punctuation that
                 // is not actually part of the URL, so trim common trailing punctuation characters
-                urls.Add(match.Value.TrimEnd([',', '.', ')', ']', ':']));
+                var url = match.Value.TrimEnd([',', '.', ')', ']', ':']);
+
+                if (isPdfMetadata)
+                {
+                    // Trim link end metadata from PDF metadata links, as this is not part of the
+                    // actual URL
+                    url = url.TrimEnd(PdfLinkMetadataEndLink.ToCharArray());
+                }
+
+                urls.Add(url);
             }
 
             return urls;
