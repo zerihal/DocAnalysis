@@ -18,6 +18,7 @@
     <FileVersion>2.0.1.1</FileVersion>
     <Copyright>JPS</Copyright>
     <PackageReadmeFile>PACKAGE_README.md</PackageReadmeFile>
+    <PackageReleaseNotes>RELEASE_NOTES.md</PackageReleaseNotes>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
   </PropertyGroup>
 
@@ -32,6 +33,10 @@
       <PackagePath>\</PackagePath>
     </None>
     <None Include="..\PACKAGE_README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Include="..\RELEASE_NOTES.md">
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
