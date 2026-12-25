@@ -38,6 +38,10 @@ namespace DocParser.Factories
                     docParser = new GenericDocParser();
                     break;
 
+                case ".pdf":
+                    docParser = new PdfDocParser();
+                    break;
+
                 default:
                     Logger.LogWarning("Unsupported file format");
                     break;

@@ -17,6 +17,7 @@ namespace DocParser.Tests
 
         private IWordDocParser _wordDocParser = new WordDocParser();
         private ITextDocParser _textDocParser = new TextDocParser();
+        private IPdfDocParser _pdfDocParser = new PdfDocParser();
 
         [Fact]
         public void WordDocParserTests()
@@ -69,6 +70,35 @@ namespace DocParser.Tests
             foreach (var link in docLinks)
             {
                 Assert.Contains(link, expectedTextLinks);
+            }
+        }
+
+        [Fact]
+        public void PdfDocParserTests()
+        {
+            var testFilePath = Path.Combine(AppContext.BaseDirectory, "TestFiles", "PdfTestDoc1.pdf");
+
+            // First check that the test file exists (should be within test assembly content)
+            Assert.True(File.Exists(testFilePath), $"Test file not found: {testFilePath}");
+
+            var fileLoaded = _pdfDocParser.LoadFile(testFilePath);
+            Assert.True(fileLoaded);
+
+            var expectedPdfLinks = new List<string>();
+            Assert.NotNull(expectedPdfLinks);
+
+            // Note: Links extracted from PDF metadata will have http:// added to them regardless of whether
+            // they were originally added with it or not, so the expected links should be normalized to have http://
+            expectedPdfLinks.Add("http://www.helloworld.com");
+            expectedPdfLinks.Add("http://www.news.sky.com/uk");
+
+            var docLinks = _pdfDocParser.GetDocLinks();
+            Assert.Equal(expectedPdfLinks.Count, docLinks.Count());
+
+            // The doc links returned should contain all the expected links
+            foreach (var link in docLinks)
+            {
+                Assert.Contains(link, expectedPdfLinks);
             }
         }
 

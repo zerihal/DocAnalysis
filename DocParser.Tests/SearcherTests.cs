@@ -72,6 +72,16 @@ namespace DocParser.Tests
 
             searchResults = await searcher.Search("regarding cats");
             Assert.Equal(24, searchResults.DiscoveredCount);
+
+            searchResults = null;
+            testFilePath = Path.Combine(AppContext.BaseDirectory, "TestFiles", "SearchTest5.pdf");
+            await searcher.LoadFiles([testFilePath]);
+            Assert.True(searcher.IsInitialised);
+            Assert.Single(searcher.RawFiles);
+
+            searchResults = await searcher.Search("PDF");
+            Assert.Equal(2, searchResults.DiscoveredCount);
+            Assert.Equal(3, searchResults.LastOrDefault()?.ParagraphNumber);
         }
 
         [Fact]
@@ -94,7 +104,7 @@ namespace DocParser.Tests
             // There should be 10 results from this test file and these should be ordered by highest match
             // rating first - check that this is the case (highest match rating for this file is 3.02).
             Assert.Equal(searchResults?.Count(), 10);
-            Assert.Equal(searchResults?.FirstOrDefault()?.MatchRating, (decimal)3.02);
+            Assert.Equal(searchResults?.FirstOrDefault()?.MatchRating, 3.02m);
         }
 
         [Fact]
